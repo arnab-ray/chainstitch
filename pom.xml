@@ -12,12 +12,12 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <jackson.version>2.18.2</jackson.version>
+        <jackson.version>2.22.4</jackson.version>
         <bytebuddy.version>1.15.11</bytebuddy.version>
-        <flyway.version>10.22.0</flyway.version>
-        <h2.version>2.3.232</h2.version>
+        <flyway.version>13.13.0</flyway.version>
+        <h2.version>2.5.252</h2.version>
         <junit.version>5.11.4</junit.version>
-        <assertj.version>3.26.3</assertj.version>
+        <assertj.version>3.27.7</assertj.version>
         <objenesis.version>3.3</objenesis.version>
         <surefire.version>3.5.2</surefire.version>
     </properties>
