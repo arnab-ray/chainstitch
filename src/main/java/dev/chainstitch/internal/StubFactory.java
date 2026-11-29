@@ -1,6 +1,6 @@
 package dev.chainstitch.internal;
 
-import dev.chainstitch.api.annotation.Entrypoint;
+import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.WorkflowDefinition;
@@ -43,7 +43,7 @@ public final class StubFactory {
                 default -> throw new UnsupportedOperationException(method.getName());
             };
         }
-        if (method.isAnnotationPresent(Entrypoint.class)) {
+        if (method.isAnnotationPresent(WorkflowInitMethod.class)) {
             return start(workflowInterface, method, args);
         }
         if (method.isAnnotationPresent(OnSignal.class)) {
@@ -61,7 +61,7 @@ public final class StubFactory {
                     .orElseThrow(() -> new IllegalArgumentException("Unknown workflow: " + workflowId));
             Class<?> workflowInterface = registry.get(snapshot.workflowType()).workflowInterface();
             Method entrypoint = Arrays.stream(workflowInterface.getMethods())
-                    .filter(m -> m.isAnnotationPresent(Entrypoint.class))
+                    .filter(m -> m.isAnnotationPresent(WorkflowInitMethod.class))
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("No @Entrypoint on " + workflowInterface.getName()));
             Object input = serde.fromJson(snapshot.inputJson(), entrypoint.getParameterTypes()[0]);

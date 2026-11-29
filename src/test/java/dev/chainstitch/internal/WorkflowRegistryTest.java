@@ -1,6 +1,6 @@
 package dev.chainstitch.internal;
 
-import dev.chainstitch.api.annotation.Entrypoint;
+import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.Step;
@@ -14,7 +14,7 @@ class WorkflowRegistryTest {
 
     @WorkflowDefinition("valid")
     interface ValidWorkflow {
-        @Entrypoint
+        @WorkflowInitMethod
         String run(String input);
 
         @OnSignal("cancel")
@@ -40,7 +40,7 @@ class WorkflowRegistryTest {
 
     @WorkflowDefinition("bad-final")
     interface BadFinalWorkflow {
-        @Entrypoint
+        @WorkflowInitMethod
         String run(String input);
     }
 
@@ -53,7 +53,7 @@ class WorkflowRegistryTest {
 
     @WorkflowDefinition("bad-dupe")
     interface BadDuplicateWorkflow {
-        @Entrypoint
+        @WorkflowInitMethod
         String run(String input);
     }
 

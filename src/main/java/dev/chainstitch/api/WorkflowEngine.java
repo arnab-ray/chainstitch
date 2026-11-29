@@ -4,7 +4,7 @@ import dev.chainstitch.internal.ImplProxyFactory;
 import dev.chainstitch.internal.StubFactory;
 import dev.chainstitch.internal.WorkflowRegistry;
 import dev.chainstitch.persistence.CheckpointStore;
-import dev.chainstitch.persistence.DweMigrator;
+import dev.chainstitch.persistence.WorkflowMigrator;
 import dev.chainstitch.persistence.JdbcCheckpointStore;
 
 import javax.sql.DataSource;
@@ -45,7 +45,7 @@ public final class WorkflowEngine {
     }
 
     public void start() {
-        DweMigrator.migrate(dataSource);
+        WorkflowMigrator.migrate(dataSource);
         store = new JdbcCheckpointStore(dataSource);
         stubFactory = new StubFactory(registry, store, new ImplProxyFactory(store));
     }

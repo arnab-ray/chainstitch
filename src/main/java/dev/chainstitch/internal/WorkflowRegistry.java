@@ -1,6 +1,6 @@
 package dev.chainstitch.internal;
 
-import dev.chainstitch.api.annotation.Entrypoint;
+import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.Step;
@@ -37,7 +37,7 @@ public final class WorkflowRegistry {
                     + " must be an interface");
         }
         List<Method> entryPoints = Arrays.stream(workflowInterface.getMethods())
-                .filter(m -> m.isAnnotationPresent(Entrypoint.class))
+                .filter(m -> m.isAnnotationPresent(WorkflowInitMethod.class))
                 .toList();
         if (entryPoints.size() != 1) {
             throw new IllegalArgumentException("Workflow " + workflowInterface.getName()

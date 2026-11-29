@@ -2,7 +2,7 @@ package dev.chainstitch.internal;
 
 import dev.chainstitch.api.annotation.Step;
 import dev.chainstitch.persistence.CheckpointStore;
-import dev.chainstitch.persistence.DweMigrator;
+import dev.chainstitch.persistence.WorkflowMigrator;
 import dev.chainstitch.persistence.JdbcCheckpointStore;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
@@ -46,7 +46,7 @@ class ImplProxyFactoryTest {
         dataSource.setURL("jdbc:h2:mem:proxy;DB_CLOSE_DELAY=-1");
         dataSource.setUser("sa");
         dataSource.setPassword("");
-        DweMigrator.migrate(dataSource);
+        WorkflowMigrator.migrate(dataSource);
 
         CheckpointStore store = new JdbcCheckpointStore(dataSource);
         UUID workflowId = UUID.randomUUID();

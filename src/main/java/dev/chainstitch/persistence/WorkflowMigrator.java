@@ -4,9 +4,9 @@ import org.flywaydb.core.Flyway;
 
 import javax.sql.DataSource;
 
-public final class DweMigrator {
+public final class WorkflowMigrator {
 
-    private DweMigrator() {
+    private WorkflowMigrator() {
     }
 
     public static void migrate(DataSource dataSource) {

@@ -18,7 +18,7 @@ class JdbcCheckpointStoreTest {
         dataSource.setUser("sa");
         dataSource.setPassword("");
 
-        DweMigrator.migrate(dataSource);
+        WorkflowMigrator.migrate(dataSource);
         CheckpointStore store = new JdbcCheckpointStore(dataSource);
 
         UUID workflowId = UUID.randomUUID();

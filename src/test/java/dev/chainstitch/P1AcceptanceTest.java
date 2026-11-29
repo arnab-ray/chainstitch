@@ -1,7 +1,7 @@
 package dev.chainstitch;
 
 import dev.chainstitch.api.WorkflowEngine;
-import dev.chainstitch.api.annotation.Entrypoint;
+import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.Step;
 import dev.chainstitch.api.annotation.WorkflowDefinition;
 import org.h2.jdbcx.JdbcDataSource;
@@ -15,7 +15,7 @@ class P1AcceptanceTest {
 
     @WorkflowDefinition("p1-flow")
     interface Flow {
-        @Entrypoint
+        @WorkflowInitMethod
         String run(String input);
     }
 

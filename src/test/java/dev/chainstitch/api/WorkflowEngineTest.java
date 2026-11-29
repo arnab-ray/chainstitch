@@ -1,6 +1,6 @@
 package dev.chainstitch.api;
 
-import dev.chainstitch.api.annotation.Entrypoint;
+import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.Step;
 import dev.chainstitch.api.annotation.WorkflowDefinition;
 import org.h2.jdbcx.JdbcDataSource;
@@ -14,7 +14,7 @@ class WorkflowEngineTest {
 
     @WorkflowDefinition("echo-workflow")
     interface EchoWorkflow {
-        @Entrypoint
+        @WorkflowInitMethod
         String run(String input);
     }
 
