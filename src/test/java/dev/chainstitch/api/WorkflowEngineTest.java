@@ -2,7 +2,7 @@ package dev.chainstitch.api;
 
 import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.Step;
-import dev.chainstitch.api.annotation.WorkflowDefinition;
+import dev.chainstitch.api.annotation.Workflow;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class WorkflowEngineTest {
 
-    @WorkflowDefinition("echo-workflow")
+    @Workflow("echo-workflow")
     interface EchoWorkflow {
         @WorkflowInitMethod
         String run(String input);

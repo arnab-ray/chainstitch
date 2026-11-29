@@ -3,7 +3,7 @@ package dev.chainstitch.internal;
 import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
-import dev.chainstitch.api.annotation.WorkflowDefinition;
+import dev.chainstitch.api.annotation.Workflow;
 import dev.chainstitch.persistence.CheckpointStore;
 import dev.chainstitch.serde.JsonSerde;
 
@@ -73,7 +73,7 @@ public final class StubFactory {
     }
 
     private String start(Class<?> workflowInterface, Method method, Object[] args) throws Throwable {
-        String workflowType = workflowInterface.getAnnotation(WorkflowDefinition.class).value();
+        String workflowType = workflowInterface.getAnnotation(Workflow.class).value();
         UUID workflowId = UUID.randomUUID();
         store.createWorkflow(workflowId, workflowType, serde.toJson(args[0]), Instant.now());
         Object result = invokeEntrypoint(workflowId, workflowType, method, args[0]);

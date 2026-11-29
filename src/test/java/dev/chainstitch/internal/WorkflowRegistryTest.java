@@ -4,7 +4,7 @@ import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.Step;
-import dev.chainstitch.api.annotation.WorkflowDefinition;
+import dev.chainstitch.api.annotation.Workflow;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkflowRegistryTest {
 
-    @WorkflowDefinition("valid")
+    @Workflow("valid")
     interface ValidWorkflow {
         @WorkflowInitMethod
         String run(String input);
@@ -38,7 +38,7 @@ class WorkflowRegistryTest {
         public String progress() { return "ok"; }
     }
 
-    @WorkflowDefinition("bad-final")
+    @Workflow("bad-final")
     interface BadFinalWorkflow {
         @WorkflowInitMethod
         String run(String input);
@@ -51,7 +51,7 @@ class WorkflowRegistryTest {
         public String run(String input) { return s(input); }
     }
 
-    @WorkflowDefinition("bad-dupe")
+    @Workflow("bad-dupe")
     interface BadDuplicateWorkflow {
         @WorkflowInitMethod
         String run(String input);

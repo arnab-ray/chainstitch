@@ -4,7 +4,7 @@ import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.Step;
-import dev.chainstitch.api.annotation.WorkflowDefinition;
+import dev.chainstitch.api.annotation.Workflow;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -27,7 +27,7 @@ public final class WorkflowRegistry {
         Objects.requireNonNull(workflowInterface, "workflowInterface");
         Objects.requireNonNull(factory, "factory");
 
-        WorkflowDefinition definition = workflowInterface.getAnnotation(WorkflowDefinition.class);
+        Workflow definition = workflowInterface.getAnnotation(Workflow.class);
         if (definition == null || definition.value().isBlank()) {
             throw new IllegalArgumentException("Workflow " + workflowInterface.getName()
                     + " must be annotated @WorkflowDefinition with a stable, non-blank name");
