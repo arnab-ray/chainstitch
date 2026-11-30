@@ -6,10 +6,12 @@ CREATE TABLE workflow (
   output_json   TEXT,
   error         TEXT,
   attempt       INT NOT NULL DEFAULT 0,
+  version       INT NOT NULL DEFAULT 0,
   next_retry_at TIMESTAMP,
   owner         VARCHAR(128),
   lease_until   TIMESTAMP,
   created_at    TIMESTAMP NOT NULL,
+  timeout_at    TIMESTAMP NOT NULL,
   updated_at    TIMESTAMP NOT NULL
 );
 CREATE INDEX idx_workflow_poll ON workflow(status, next_retry_at, lease_until);

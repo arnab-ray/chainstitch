@@ -8,6 +8,7 @@ import dev.chainstitch.api.annotation.Workflow;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -19,19 +20,22 @@ import java.util.function.Supplier;
 
 public final class WorkflowRegistry {
 
-    public record Registration(Class<?> workflowInterface, Class<?> implClass, Supplier<?> factory) {}
+    public record Registration(Class<?> workflowInterface, Class<?> implClass, Supplier<?> factory,
+                              Duration timeout) {}
 
     private final Map<String, Registration> registrations = new ConcurrentHashMap<>();
 
-    public void register(Class<?> workflowInterface, Supplier<?> factory) {
+    public void register(Class<?> workflowInterface, Supplier<?> factory, Duration defaultTimeout) {
         Objects.requireNonNull(workflowInterface, "workflowInterface");
         Objects.requireNonNull(factory, "factory");
+        Objects.requireNonNull(defaultTimeout, "defaultTimeout");
 
         Workflow definition = workflowInterface.getAnnotation(Workflow.class);
         if (definition == null || definition.value().isBlank()) {
             throw new IllegalArgumentException("Workflow " + workflowInterface.getName()
                     + " must be annotated @WorkflowDefinition with a stable, non-blank name");
         }
+        Duration timeout = resolveTimeout(workflowInterface, defaultTimeout);
         if (!workflowInterface.isInterface()) {
             throw new IllegalArgumentException("@WorkflowDefinition type " + workflowInterface.getName()
                     + " must be an interface");
@@ -43,7 +47,7 @@ public final class WorkflowRegistry {
             throw new IllegalArgumentException("Workflow " + workflowInterface.getName()
                     + " must declare exactly one @Entrypoint method (found " + entryPoints.size() + ")");
         }
-        Method entrypoint = entryPoints.get(0);
+        Method entrypoint = entryPoints.getFirst();
         if (entrypoint.getReturnType() != String.class || entrypoint.getParameterCount() != 1) {
             throw new IllegalArgumentException("@Entrypoint method " + workflowInterface.getName() + "."
                     + entrypoint.getName() + " must take one input and return a String workflow id");
@@ -60,7 +64,19 @@ public final class WorkflowRegistry {
         }
         validateSteps(implClass);
 
-        registrations.put(definition.value(), new Registration(workflowInterface, implClass, factory));
+        registrations.put(definition.value(), new Registration(workflowInterface, implClass, factory, timeout));
+    }
+
+    private static Duration resolveTimeout(Class<?> workflowInterface, Duration defaultTimeout) {
+        int seconds = workflowInterface.getAnnotation(Workflow.class).timeoutSeconds();
+        if (seconds == -1) {
+            return defaultTimeout;
+        }
+        if (seconds <= 0) {
+            throw new IllegalArgumentException("@Workflow timeoutSeconds on " + workflowInterface.getName()
+                    + " must be -1 or a positive number of seconds");
+        }
+        return Duration.ofSeconds(seconds);
     }
 
     public Registration get(String workflowType) {

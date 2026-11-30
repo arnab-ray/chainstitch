@@ -1,5 +1,6 @@
 package dev.chainstitch.internal;
 
+import dev.chainstitch.api.WorkflowTimeoutException;
 import dev.chainstitch.persistence.CheckpointStore;
 import dev.chainstitch.serde.JsonSerde;
 
@@ -18,15 +19,18 @@ public final class StepInvoker {
     private final CheckpointStore store;
     private final JsonSerde serde;
     private final UUID workflowId;
+    private final Instant deadline;
     private final AtomicInteger seq = new AtomicInteger();
 
-    public StepInvoker(CheckpointStore store, JsonSerde serde, UUID workflowId) {
+    public StepInvoker(CheckpointStore store, JsonSerde serde, UUID workflowId, Instant deadline) {
         this.store = store;
         this.serde = serde;
         this.workflowId = workflowId;
+        this.deadline = deadline;
     }
 
     public <T> T execute(String stepId, Class<T> returnType, StepBody<T> body) {
+        checkDeadline();
         Optional<String> memoized = store.findStepResult(workflowId, stepId);
         if (memoized.isPresent()) {
             return serde.fromJson(memoized.get(), returnType);
@@ -43,5 +47,11 @@ public final class StepInvoker {
 
         store.saveStepResult(workflowId, stepId, seq.incrementAndGet(), serde.toJson(result), Instant.now());
         return result;
+    }
+
+    private void checkDeadline() {
+        if (!Instant.now().isBefore(deadline)) {
+            throw new WorkflowTimeoutException(deadline);
+        }
     }
 }

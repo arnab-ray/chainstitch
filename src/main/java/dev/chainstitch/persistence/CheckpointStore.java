@@ -6,14 +6,17 @@ import java.util.UUID;
 
 public interface CheckpointStore {
 
-    record WorkflowSnapshot(String workflowType, String status, String inputJson, String outputJson, String error) {
+    record WorkflowSnapshot(String workflowType, String status, String inputJson, String outputJson, String error,
+                            Instant timeoutAt, int version) {
     }
 
-    void createWorkflow(UUID workflowId, String workflowType, String inputJson, Instant now);
+    void createWorkflow(UUID workflowId, String workflowType, String inputJson, Instant now, Instant timeoutAt);
 
     Optional<WorkflowSnapshot> findWorkflow(UUID workflowId);
 
-    void completeWorkflow(UUID workflowId, String outputJson, Instant now);
+    void completeWorkflow(UUID workflowId, String outputJson, Instant now, int expectedVersion);
+
+    void failWorkflow(UUID workflowId, String error, Instant now, int expectedVersion);
 
     void saveStepResult(UUID workflowId, String stepId, int seq, String outputJson, Instant now);
 

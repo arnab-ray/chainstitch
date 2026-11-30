@@ -6,9 +6,15 @@ import dev.chainstitch.api.annotation.Workflow;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkflowEngineTest {
 
@@ -33,15 +39,60 @@ class WorkflowEngineTest {
         public String run(String input) { return three(two(one(input))); }
     }
 
+    @Workflow("slow-workflow")
+    interface SlowWorkflow {
+        @WorkflowInitMethod
+        String run(String input);
+    }
+
+    static class SlowImpl implements SlowWorkflow {
+        @Step("slow")
+        String slow(String input) throws InterruptedException {
+            Thread.sleep(300);
+            return input;
+        }
+
+        public String run(String input) {
+            try {
+                return slow(input);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    @Workflow("boundary-workflow")
+    interface BoundaryWorkflow {
+        @WorkflowInitMethod
+        String run(String input);
+    }
+
+    static class BoundaryImpl implements BoundaryWorkflow {
+        static int afterCalls;
+
+        @Step("sleep")
+        String sleep(String input) throws InterruptedException {
+            Thread.sleep(300);
+            return input;
+        }
+
+        @Step("after")
+        String after(String input) { afterCalls++; return input + "-after"; }
+
+        public String run(String input) {
+            try {
+                return after(sleep(input));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
     @Test
     void startsAndCompletesAThreeStepWorkflow() {
-        JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:engine;DB_CLOSE_DELAY=-1");
-        dataSource.setUser("sa");
-        dataSource.setPassword("");
-
-        EchoImpl.calls = 0;
-        WorkflowEngine engine = WorkflowEngine.builder(dataSource)
+        WorkflowEngine engine = engine(Duration.ofSeconds(30))
                 .registerWorkflow(EchoWorkflow.class, EchoImpl::new)
                 .build();
         engine.start();
@@ -53,5 +104,73 @@ class WorkflowEngineTest {
         assertThat(status.workflowType()).isEqualTo("echo-workflow");
         assertThat(status.outputJson()).isEqualTo("\"x-1-2-3\"");
         assertThat(EchoImpl.calls).isEqualTo(3);
+    }
+
+    @Test
+    void requiresDefaultTimeout() {
+        assertThatThrownBy(() -> WorkflowEngine.builder(dataSource()).build())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("defaultTimeout");
+    }
+
+    @Test
+    void failsWorkflowWhenDeadlinePasses() {
+        JdbcDataSource dataSource = dataSource();
+        WorkflowEngine engine = WorkflowEngine.builder(dataSource)
+                .defaultTimeout(Duration.ofMillis(50))
+                .registerWorkflow(SlowWorkflow.class, SlowImpl::new)
+                .build();
+        engine.start();
+
+        assertThatThrownBy(() -> engine.newWorkflowStub(SlowWorkflow.class).run("x"))
+                .isInstanceOf(WorkflowTimeoutException.class)
+                .hasMessageContaining("timed out");
+
+        WorkflowStatus status = engine.getWorkflow(findWorkflowId(dataSource, "slow-workflow"));
+        assertThat(status.status()).isEqualTo("FAILED");
+        assertThat(status.error()).contains("timed out");
+    }
+
+    @Test
+    void failsAtStepBoundaryWhenDeadlinePassesMidWorkflow() {
+        BoundaryImpl.afterCalls = 0;
+        JdbcDataSource dataSource = dataSource();
+        WorkflowEngine engine = WorkflowEngine.builder(dataSource)
+                .defaultTimeout(Duration.ofMillis(50))
+                .registerWorkflow(BoundaryWorkflow.class, BoundaryImpl::new)
+                .build();
+        engine.start();
+
+        assertThatThrownBy(() -> engine.newWorkflowStub(BoundaryWorkflow.class).run("x"))
+                .isInstanceOf(WorkflowTimeoutException.class);
+        assertThat(BoundaryImpl.afterCalls).isZero();
+        assertThat(engine.getWorkflow(findWorkflowId(dataSource, "boundary-workflow")).status())
+                .isEqualTo("FAILED");
+    }
+
+    private static WorkflowEngine.Builder engine(Duration timeout) {
+        return WorkflowEngine.builder(dataSource()).defaultTimeout(timeout);
+    }
+
+    private static JdbcDataSource dataSource() {
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:engine;DB_CLOSE_DELAY=-1");
+        dataSource.setUser("sa");
+        dataSource.setPassword("");
+        return dataSource;
+    }
+
+    private static UUID findWorkflowId(JdbcDataSource dataSource, String workflowType) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement ps = connection.prepareStatement(
+                     "SELECT id FROM workflow WHERE workflow_type = ?")) {
+            ps.setString(1, workflowType);
+            try (ResultSet rs = ps.executeQuery()) {
+                assertThat(rs.next()).isTrue();
+                return UUID.fromString(rs.getString(1));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

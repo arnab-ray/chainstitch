@@ -8,6 +8,7 @@ import dev.chainstitch.persistence.WorkflowMigrator;
 import dev.chainstitch.persistence.JdbcCheckpointStore;
 
 import javax.sql.DataSource;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -20,18 +21,36 @@ public final class WorkflowEngine {
 
     public static final class Builder {
         private final WorkflowEngine engine;
+        private Duration defaultTimeout;
 
         private Builder(DataSource dataSource) {
             this.engine = new WorkflowEngine(dataSource);
         }
 
+        public Builder defaultTimeout(Duration timeout) {
+            Objects.requireNonNull(timeout, "timeout");
+            if (timeout.isZero() || timeout.isNegative()) {
+                throw new IllegalArgumentException("defaultTimeout must be positive");
+            }
+            this.defaultTimeout = timeout;
+            return this;
+        }
+
         public Builder registerWorkflow(Class<?> workflowInterface, Supplier<?> factory) {
-            engine.registry.register(workflowInterface, factory);
+            requireDefaultTimeout();
+            engine.registry.register(workflowInterface, factory, defaultTimeout);
             return this;
         }
 
         public WorkflowEngine build() {
+            requireDefaultTimeout();
             return engine;
+        }
+
+        private void requireDefaultTimeout() {
+            if (defaultTimeout == null) {
+                throw new IllegalStateException("defaultTimeout must be set before registering workflows or building");
+            }
         }
     }
 

@@ -1,15 +1,23 @@
 package dev.chainstitch;
 
 import dev.chainstitch.api.WorkflowEngine;
+import dev.chainstitch.api.WorkflowTimeoutException;
 import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.Step;
 import dev.chainstitch.api.annotation.Workflow;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class P1AcceptanceTest {
 
@@ -46,13 +54,10 @@ class P1AcceptanceTest {
 
     @Test
     void threeStepWorkflowCompletesAndReplaysFromCheckpoints() {
-        JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:p1-acceptance;DB_CLOSE_DELAY=-1");
-        dataSource.setUser("sa");
-        dataSource.setPassword("");
-
+        JdbcDataSource dataSource = newDataSource("p1-acceptance");
         Counter counter = new Counter();
         WorkflowEngine engine = WorkflowEngine.builder(dataSource)
+                .defaultTimeout(Duration.ofSeconds(30))
                 .registerWorkflow(Flow.class, () -> new FlowImpl(counter))
                 .build();
         engine.start();
@@ -69,5 +74,46 @@ class P1AcceptanceTest {
         assertThat(counter.two).isEqualTo(1);
         assertThat(counter.three).isEqualTo(1);
         assertThat(engine.getWorkflow(workflowId).outputJson()).isEqualTo("\"z-1-2-3\"");
+    }
+
+    @Test
+    void replayAfterDeadlineFailsEvenWhenFullyMemoized() {
+        JdbcDataSource dataSource = newDataSource("p1-timeout-replay");
+        Counter counter = new Counter();
+        WorkflowEngine engine = WorkflowEngine.builder(dataSource)
+                .defaultTimeout(Duration.ofSeconds(30))
+                .registerWorkflow(Flow.class, () -> new FlowImpl(counter))
+                .build();
+        engine.start();
+
+        UUID workflowId = UUID.fromString(engine.newWorkflowStub(Flow.class).run("z"));
+        expireDeadline(dataSource, workflowId);
+
+        assertThatThrownBy(() -> engine.replay(workflowId))
+                .isInstanceOf(WorkflowTimeoutException.class)
+                .hasMessageContaining("timed out");
+        assertThat(counter.one).isEqualTo(1);
+        assertThat(engine.getWorkflow(workflowId).status()).isEqualTo("FAILED");
+        assertThat(engine.getWorkflow(workflowId).error()).contains("timed out");
+    }
+
+    private static JdbcDataSource newDataSource(String name) {
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1");
+        dataSource.setUser("sa");
+        dataSource.setPassword("");
+        return dataSource;
+    }
+
+    private static void expireDeadline(JdbcDataSource dataSource, UUID workflowId) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement ps = connection.prepareStatement(
+                     "UPDATE workflow SET timeout_at = ? WHERE id = ?")) {
+            ps.setTimestamp(1, Timestamp.from(Instant.now().minusSeconds(1)));
+            ps.setObject(2, workflowId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

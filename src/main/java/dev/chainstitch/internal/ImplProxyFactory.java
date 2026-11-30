@@ -12,6 +12,7 @@ import org.objenesis.ObjenesisStd;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
+import java.time.Instant;
 import java.lang.reflect.Modifier;
 import java.util.Objects;
 import java.util.UUID;
@@ -26,8 +27,8 @@ public final class ImplProxyFactory {
         this.store = Objects.requireNonNull(store, "store");
     }
 
-    public <T> T create(Class<T> implClass, Object original, UUID workflowId) {
-        StepInvoker invoker = new StepInvoker(store, serde, workflowId);
+    public <T> T create(Class<T> implClass, Object original, UUID workflowId, Instant timeoutAt) {
+        StepInvoker invoker = new StepInvoker(store, serde, workflowId, timeoutAt);
 
         MethodHandles.Lookup lookup;
         try {
