@@ -51,7 +51,7 @@ class ImplProxyFactoryTest {
         CheckpointStore store = new JdbcCheckpointStore(dataSource);
         UUID workflowId = UUID.randomUUID();
         Instant deadline = Instant.now().plusSeconds(30);
-        store.createWorkflow(workflowId, "sample", "{}", Instant.now(), deadline);
+        assertThat(store.createWorkflow(workflowId, "sample", "{}", Instant.now(), deadline).isRight()).isTrue();
 
         ImplProxyFactory factory = new ImplProxyFactory(store);
         Service firstService = new Service();

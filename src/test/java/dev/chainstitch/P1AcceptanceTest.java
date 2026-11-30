@@ -1,6 +1,7 @@
 package dev.chainstitch;
 
 import dev.chainstitch.api.WorkflowEngine;
+import dev.chainstitch.api.WorkflowState;
 import dev.chainstitch.api.WorkflowTimeoutException;
 import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.Step;
@@ -93,7 +94,7 @@ class P1AcceptanceTest {
                 .isInstanceOf(WorkflowTimeoutException.class)
                 .hasMessageContaining("timed out");
         assertThat(counter.one).isEqualTo(1);
-        assertThat(engine.getWorkflow(workflowId).status()).isEqualTo("FAILED");
+        assertThat(engine.getWorkflow(workflowId).status()).isEqualTo(WorkflowState.FAILED);
         assertThat(engine.getWorkflow(workflowId).error()).contains("timed out");
     }
 

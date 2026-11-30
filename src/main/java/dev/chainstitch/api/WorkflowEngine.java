@@ -83,12 +83,12 @@ public final class WorkflowEngine {
         stubFactory.replay(workflowId);
     }
 
-    public WorkflowStatus getWorkflow(UUID workflowId) {
+    public WorkflowDetails getWorkflow(UUID workflowId) {
         if (store == null) {
             throw new IllegalStateException("WorkflowEngine.start() must be called before querying status");
         }
         return store.findWorkflow(workflowId)
-                .map(s -> new WorkflowStatus(workflowId, s.workflowType(), s.status(), s.outputJson(), s.error()))
+                .map(s -> new WorkflowDetails(s.workflowId(), s.workflowType(), s.status(), s.outputJson(), s.error()))
                 .orElse(null);
     }
 }

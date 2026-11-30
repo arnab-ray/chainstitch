@@ -1,11 +1,17 @@
 package dev.chainstitch.internal;
 
+import dev.chainstitch.api.DuplicateWorkflowException;
 import dev.chainstitch.api.WorkflowTimeoutException;
 import dev.chainstitch.api.annotation.WorkflowInitMethod;
 import dev.chainstitch.api.annotation.OnSignal;
 import dev.chainstitch.api.annotation.Query;
 import dev.chainstitch.api.annotation.Workflow;
+import dev.chainstitch.internal.utils.Either;
 import dev.chainstitch.persistence.CheckpointStore;
+import dev.chainstitch.persistence.CheckpointStore.WorkflowSnapshot;
+import dev.chainstitch.persistence.CreateWorkflowFailure;
+import dev.chainstitch.persistence.CreateWorkflowFailure.DuplicateEntity;
+import dev.chainstitch.persistence.CreateWorkflowFailure.SqlFailure;
 import dev.chainstitch.serde.JsonSerde;
 
 import java.lang.reflect.InvocationTargetException;
@@ -70,11 +76,11 @@ public final class StubFactory {
                             + workflowInterface.getName()));
             Object input = serde.fromJson(snapshot.inputJson(), entrypoint.getParameterTypes()[0]);
             Object result = invokeEntrypoint(
-                    workflowId, snapshot.workflowType(), entrypoint, input, snapshot.timeoutAt());
+                    snapshot.workflowId(), snapshot.workflowType(), entrypoint, input, snapshot.timeoutAt());
             checkDeadline(snapshot.timeoutAt());
-            store.completeWorkflow(workflowId, serde.toJson(result), Instant.now(), snapshot.version());
+            store.completeWorkflow(snapshot.workflowId(), serde.toJson(result), Instant.now(), snapshot.version());
         } catch (WorkflowTimeoutException e) {
-            store.failWorkflow(workflowId, e.getMessage(), Instant.now(), snapshot.version());
+            store.failWorkflow(snapshot.workflowId(), e.getMessage(), Instant.now(), snapshot.version());
             throw e;
         } catch (Throwable e) {
             throw new IllegalStateException("Replay of workflow " + workflowId + " failed", e);
@@ -87,7 +93,15 @@ public final class StubFactory {
         Instant now = Instant.now();
         Instant deadline = now.plus(registration.timeout());
         UUID workflowId = UUID.randomUUID();
-        store.createWorkflow(workflowId, workflowType, serde.toJson(args[0]), now, deadline);
+        Either<CreateWorkflowFailure, WorkflowSnapshot> creation =
+                store.createWorkflow(workflowId, workflowType, serde.toJson(args[0]), now, deadline);
+        if (creation.isLeft()) {
+            throw switch (creation.getLeft()) {
+                case DuplicateEntity duplicate ->
+                        new DuplicateWorkflowException(duplicate.workflowId(), duplicate.workflowType());
+                case SqlFailure failure -> new IllegalStateException(failure.message(), failure.cause());
+            };
+        }
 
         try {
             Object result = invokeEntrypoint(workflowId, workflowType, method, args[0], deadline);

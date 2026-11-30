@@ -98,9 +98,9 @@ class WorkflowEngineTest {
         engine.start();
 
         String id = engine.newWorkflowStub(EchoWorkflow.class).run("x");
-        WorkflowStatus status = engine.getWorkflow(UUID.fromString(id));
+        WorkflowDetails status = engine.getWorkflow(UUID.fromString(id));
 
-        assertThat(status.status()).isEqualTo("COMPLETED");
+        assertThat(status.status()).isEqualTo(WorkflowState.COMPLETED);
         assertThat(status.workflowType()).isEqualTo("echo-workflow");
         assertThat(status.outputJson()).isEqualTo("\"x-1-2-3\"");
         assertThat(EchoImpl.calls).isEqualTo(3);
@@ -126,8 +126,8 @@ class WorkflowEngineTest {
                 .isInstanceOf(WorkflowTimeoutException.class)
                 .hasMessageContaining("timed out");
 
-        WorkflowStatus status = engine.getWorkflow(findWorkflowId(dataSource, "slow-workflow"));
-        assertThat(status.status()).isEqualTo("FAILED");
+        WorkflowDetails status = engine.getWorkflow(findWorkflowId(dataSource, "slow-workflow"));
+        assertThat(status.status()).isEqualTo(WorkflowState.FAILED);
         assertThat(status.error()).contains("timed out");
     }
 
@@ -145,7 +145,7 @@ class WorkflowEngineTest {
                 .isInstanceOf(WorkflowTimeoutException.class);
         assertThat(BoundaryImpl.afterCalls).isZero();
         assertThat(engine.getWorkflow(findWorkflowId(dataSource, "boundary-workflow")).status())
-                .isEqualTo("FAILED");
+                .isEqualTo(WorkflowState.FAILED);
     }
 
     private static WorkflowEngine.Builder engine(Duration timeout) {

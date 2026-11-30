@@ -1,16 +1,21 @@
 package dev.chainstitch.persistence;
 
+import dev.chainstitch.api.WorkflowState;
+import dev.chainstitch.internal.utils.Either;
+
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface CheckpointStore {
 
-    record WorkflowSnapshot(String workflowType, String status, String inputJson, String outputJson, String error,
-                            Instant timeoutAt, int version) {
+    record WorkflowSnapshot(UUID workflowId, String workflowType, WorkflowState status, String inputJson,
+                            String outputJson, String error, Instant timeoutAt, int version) {
     }
 
-    void createWorkflow(UUID workflowId, String workflowType, String inputJson, Instant now, Instant timeoutAt);
+    Either<CreateWorkflowFailure, WorkflowSnapshot> createWorkflow(UUID workflowId, String workflowType,
+                                                                    String inputJson, Instant now,
+                                                                    Instant timeoutAt);
 
     Optional<WorkflowSnapshot> findWorkflow(UUID workflowId);
 

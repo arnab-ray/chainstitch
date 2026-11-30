@@ -22,5 +22,21 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
     default boolean isRight() {
         return this instanceof Right<L, R>;
     }
+
+    @SuppressWarnings("unchecked")
+    default L getLeft() {
+        if (this instanceof Left<?, ?>(Object value)) {
+            return (L) value;
+        }
+        throw new IllegalStateException("Expected Left but was Right");
+    }
+
+    @SuppressWarnings("unchecked")
+    default R getRight() {
+        if (this instanceof Right<?, ?>(Object value)) {
+            return (R) value;
+        }
+        throw new IllegalStateException("Expected Right but was Left");
+    }
 }
 

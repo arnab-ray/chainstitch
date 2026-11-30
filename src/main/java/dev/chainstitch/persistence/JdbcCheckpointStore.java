@@ -1,9 +1,13 @@
 package dev.chainstitch.persistence;
 
+import dev.chainstitch.api.WorkflowState;
+import dev.chainstitch.internal.utils.Either;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ConcurrentModificationException;
@@ -21,10 +25,12 @@ public final class JdbcCheckpointStore implements CheckpointStore {
     }
 
     @Override
-    public void createWorkflow(UUID workflowId, String workflowType, String inputJson, Instant now,
-                               Instant timeoutAt) {
-        execute("INSERT INTO workflow (id, workflow_type, status, input_json, created_at, timeout_at, updated_at) "
-                + "VALUES (?, ?, 'RUNNING', ?, ?, ?, ?)", ps -> {
+    public Either<CreateWorkflowFailure, WorkflowSnapshot> createWorkflow(
+            UUID workflowId, String workflowType, String inputJson, Instant now, Instant timeoutAt) {
+        String sql = "INSERT INTO workflow (id, workflow_type, status, input_json, created_at, timeout_at, updated_at) "
+                + "VALUES (?, ?, 'RUNNING', ?, ?, ?, ?)";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setObject(1, workflowId);
             ps.setString(2, workflowType);
             ps.setString(3, inputJson);
@@ -32,12 +38,19 @@ public final class JdbcCheckpointStore implements CheckpointStore {
             ps.setTimestamp(5, Timestamp.from(timeoutAt));
             ps.setTimestamp(6, Timestamp.from(now));
             ps.executeUpdate();
-        });
+            return Either.right(new WorkflowSnapshot(workflowId, workflowType, WorkflowState.RUNNING,
+                    inputJson, null, null, timeoutAt, 0));
+        } catch (SQLException e) {
+            if (isDuplicateKey(e)) {
+                return Either.left(new CreateWorkflowFailure.DuplicateEntity(workflowId, workflowType));
+            }
+            return Either.left(new CreateWorkflowFailure.SqlFailure("Checkpoint operation failed", e));
+        }
     }
 
     @Override
     public Optional<WorkflowSnapshot> findWorkflow(UUID workflowId) {
-        return query("SELECT workflow_type, status, input_json, output_json, error, timeout_at, version "
+        return query("SELECT id, workflow_type, status, input_json, output_json, error, timeout_at, version "
                 + "FROM workflow WHERE id = ?", ps -> {
             ps.setObject(1, workflowId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -45,8 +58,9 @@ public final class JdbcCheckpointStore implements CheckpointStore {
                     return Optional.empty();
                 }
                 return Optional.of(new WorkflowSnapshot(
-                        rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                        rs.getTimestamp(6).toInstant(), rs.getInt(7)));
+                        UUID.fromString(rs.getString(1)), rs.getString(2), WorkflowState.valueOf(rs.getString(3)),
+                        rs.getString(4), rs.getString(5), rs.getString(6),
+                        rs.getTimestamp(7).toInstant(), rs.getInt(8)));
             }
         });
     }
@@ -106,6 +120,11 @@ public final class JdbcCheckpointStore implements CheckpointStore {
                 return rs.next() ? Optional.ofNullable(rs.getString(1)) : Optional.empty();
             }
         });
+    }
+
+    private static boolean isDuplicateKey(SQLException e) {
+        return e instanceof SQLIntegrityConstraintViolationException
+                || (e.getSQLState() != null && e.getSQLState().startsWith("23"));
     }
 
     private void execute(String sql, SqlConsumer action) {
